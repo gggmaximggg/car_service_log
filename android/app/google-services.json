@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "798000365937",
+    "project_id": "car-service-log-lab4-maksb",
+    "storage_bucket": "car-service-log-lab4-maksb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:798000365937:android:14616abea7f71debb3f6d0",
+        "android_client_info": {
+          "package_name": "com.example.car_service_log"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCsyLjlpxPBvTJ7bvpKKga9oPLhxxcdpHk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

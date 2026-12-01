@@ -1,65 +1,91 @@
-# Car Service Log - Lab 3
+# Car Service Log
 
-Flutter-застосунок для лабораторної роботи №3 з дисципліни «Кросплатформне програмування».
-Реалізовано рівно сім UI-екранів: вхід, реєстрація, відновлення пароля, головна, профіль, редагування профілю та зміна пароля.
-На головній — статичні демодані й швидкі дії з повідомленнями. Навігація: «Головна» та «Профіль».
+Навчальний Flutter-застосунок для Android. ЛР4 підключає Firebase Authentication, Analytics і Crashlytics. Основний спосіб входу — email і пароль.
+ЛР5 додає чотири вкладки й спільний стан через Provider, керування автомобілями, історію пробігу та записи ТО з пошуком, фільтром і розрахунком витрат.
+Журнал починається з демонстраційного набору. Зміни даних діють до завершення сеансу. SharedPreferences зберігає вибір активного автомобіля з початкового набору для кожного акаунта.
 
-## Запуск після клонування
+## Середовище
 
-Потрібні Git, **Flutter 3.47.4 / Dart 3.13.3**, Android Studio з Android SDK та **JDK 21**.
-Для запуску на телефоні або емуляторі потрібен Android 10+ (API 29).
-JDK 21 можна взяти з комплекту Android Studio (Gradle JDK).
+Flutter 3.47.4 / Dart 3.13.3, Android Studio, Android SDK, JDK 21, Android 10+ (API 29), Node.js для Firebase CLI.
+На Windows для роботи Flutter із плагінами потрібна підтримка символьних посилань (Developer Mode).
+
+## Firebase
+
+Android-застосунок підключений до проєкту [`car-service-log-lab4-maksb`](https://console.firebase.google.com/project/car-service-log-lab4-maksb/overview).
+Authentication → Email/Password увімкнено, Analytics прив’язаний до Android-застосунку.
+Application ID: `com.example.car_service_log`.
+
+Конфігурація міститься в `lib/firebase_options.dart` та `android/app/google-services.json`.
+Google Services і Crashlytics налаштовані в Gradle. Для запуску з цією конфігурацією достатньо `flutter pub get` і `flutter run`.
+
+Для повторної генерації конфігурації власником Firebase-проєкту:
 
 ```powershell
-git clone https://github.com/gggmaximggg/car_service_log.git
-cd car_service_log
-flutter pub get --enforce-lockfile
-flutter doctor
-flutter devices
-flutter run
+flutter pub get
+npm install --global firebase-tools
+firebase login
+dart pub global activate flutterfire_cli
+flutterfire configure --project=car-service-log-lab4-maksb --platforms=android
 ```
 
-Перед першим Android-запуском установіть Android SDK через SDK Manager і виконайте `flutter doctor --android-licenses`.
-Для телефону ввімкніть налагодження USB, для емулятора створіть пристрій у Device Manager.
-В Android Studio відкрийте корінь проєкту, виберіть пристрій і запускайте `lib/main.dart`.
-Локальні шляхи SDK налаштовуються на вашому комп’ютері; `android/local.properties` не зберігається в Git.
-Gradle wrapper та `pubspec.lock` включені до репозиторію.
+Якщо `flutterfire` відсутній у PATH, використайте:
 
-Для входу достатньо натиснути «Увійти». Firebase, backend, API, бази даних та ключі доступу не потрібні.
-Паролі не зберігаються, листи не надсилаються. Редагування профілю діє лише до виходу чи перезапуску.
+```powershell
+dart pub global run flutterfire_cli:flutterfire configure --project=car-service-log-lab4-maksb --platforms=android
+```
 
-## Перевірка і збірка
+Налаштування Email/Password збережене в `firebase.json` і вже застосоване до проєкту.
+Повторне застосування власником:
+
+```powershell
+firebase deploy --only auth --project car-service-log-lab4-maksb
+```
+
+Для власної копії застосунку створіть окремий Firebase-проєкт, увімкніть Analytics і повторіть конфігурацію з його project ID.
+Оновіть також `.firebaserc`, а потім застосуйте Auth-конфігурацію до свого проєкту.
+
+## Запуск і перевірка
 
 ```powershell
 dart format .
 flutter analyze
 flutter test
+flutter run
+```
+
+Для перевірки Crashlytics:
+
+```powershell
+flutter run --dart-define=LAB4_DIAGNOSTICS=true
+```
+
+Прапорець діагностики додає в профілі кнопку надсилання контрольованої нефатальної помилки Crashlytics.
+Для звичайного запуску достатньо `flutter run`.
+
+```powershell
 flutter build apk --debug
 ```
 
-APK з’явиться в `build/app/outputs/flutter-apk/app-debug.apk`. Це навчальна debug-збірка для встановлення на Android.
+APK: `build/app/outputs/flutter-apk/app-debug.apk`.
+Встановлювати Firebase CLI або запускати Console для виконання unit/widget-тестів не потрібно: вони використовують підміни сервісів.
+Події Analytics та доставку звіту Crashlytics потрібно перевірити після запуску на Android у Firebase Console.
 
-У вкладці **Actions** GitHub workflow **Flutter checks and Android APK** виконує перевірку форматування,
-аналіз, тести й Android-збірку після push у `main`, для pull request або вручну через **Run workflow**.
-Після успішного запуску завантажте **car-service-log-debug-apk** у секції **Artifacts** й розпакуйте ZIP.
-Артефакт зберігається 7 днів; для нового APK запустіть workflow повторно.
+## Реалізація
 
-## Структура
+- `lib/core/auth/` — адаптер Firebase Auth, модель акаунта, валідація, повідомлення про помилки.
+- `lib/core/telemetry/` — події Analytics та діагностика Crashlytics.
+- `lib/features/auth/` — вхід, реєстрація, відновлення пароля.
+- `lib/features/profile/` — профіль, редагування імені та email, зміна пароля.
+- `lib/features/shell/` — вкладки «Головна», «Авто», «Історія» та «Профіль», вихід і оновлення акаунта.
+- `lib/core/data/` — моделі журналу, JournalState і збереження активного авто.
+- `lib/features/vehicles/` і `lib/features/services/` — автомобілі, пробіг і записи ТО.
+- `lib/core/widgets/` — спільні віджети й асинхронні форми зі станами завантаження та помилки.
 
-```text
-lib/
-  main.dart
-  app.dart
-  core/
-    data/          # статичні дані та ім’я/email демосеансу
-    theme/         # Material 3, кольори, типографіка
-    widgets/       # спільні кнопка, поле, картка, навігація
-  features/
-    auth/          # S-01, S-02, S-03
-    home/          # S-04
-    profile/       # S-12, S-13, S-14
-    shell/         # головна ↔ профіль
-assets/images/sto.jpg
-test/
-.github/workflows/flutter.yml
-```
+У редагуванні профілю одна форма з ім’ям і поштою та кнопками «Зберегти зміни» / «Скасувати».
+Якщо змінено email, збереження запитує поточний пароль і надсилає лист підтвердження на нову адресу.
+Нова пошта застосовується після підтвердження листа; дані акаунта оновлюються при поверненні в застосунок.
+Перед зміною пароля також підтверджується поточний пароль.
+Сеанс відновлюється Firebase Auth; вихід прибирає приватні маршрути зі стека навігації.
+Email, паролі та посилання на фото не передаються в параметрах Analytics.
+
+GitHub Actions виконує перевірки форматування, аналіз і тести.

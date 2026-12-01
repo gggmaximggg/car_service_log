@@ -14,6 +14,8 @@ class AppNavigationBar extends StatelessWidget {
     onDestinationSelected: onChanged,
     destinations: const [
       NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Головна'),
+      NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Авто'),
+      NavigationDestination(icon: Icon(Icons.history), label: 'Історія'),
       NavigationDestination(icon: Icon(Icons.person_outline), label: 'Профіль'),
     ],
   );

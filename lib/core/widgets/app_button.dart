@@ -7,24 +7,34 @@ class AppButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.outlined = false,
+    this.loading = false,
   });
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final IconData? icon;
-  final bool outlined;
+  final bool outlined, loading;
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: outlined
-        ? OutlinedButton.icon(
-            onPressed: onPressed,
-            icon: icon == null ? null : Icon(icon),
-            label: Text(label),
+  Widget build(BuildContext context) {
+    final indicator = loading
+        ? const SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
           )
-        : FilledButton.icon(
-            onPressed: onPressed,
-            icon: icon == null ? null : Icon(icon),
-            label: Text(label),
-          ),
-  );
+        : (icon == null ? null : Icon(icon));
+    return SizedBox(
+      width: double.infinity,
+      child: outlined
+          ? OutlinedButton.icon(
+              onPressed: loading ? null : onPressed,
+              icon: indicator,
+              label: Text(loading ? 'Зачекайте…' : label),
+            )
+          : FilledButton.icon(
+              onPressed: loading ? null : onPressed,
+              icon: indicator,
+              label: Text(loading ? 'Зачекайте…' : label),
+            ),
+    );
+  }
 }

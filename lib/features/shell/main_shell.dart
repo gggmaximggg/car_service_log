@@ -1,57 +1,134 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-import '../../core/data/demo_session.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/auth/auth_repository.dart';
+import '../../core/data/journal_state.dart';
+import '../../core/telemetry/telemetry.dart';
 import '../../core/widgets/app_navigation_bar.dart';
-import '../auth/login_screen.dart';
 import '../home/home_screen.dart';
+import '../journal/journal_ui.dart';
 import '../profile/profile_screen.dart';
+import '../services/service_form_screen.dart';
+import '../services/service_list_screen.dart';
+import '../vehicles/vehicle_form_screen.dart';
+import '../vehicles/vehicle_list_screen.dart';
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
-
+  const MainShell({super.key, required this.telemetry});
+  final Telemetry telemetry;
   @override
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
-  final session = DemoSession();
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
+  static const titles = [
+    'Журнал обслуговування авто',
+    'Ваші автомобілі',
+    'Історія обслуговування',
+    'Профіль',
+  ];
+  static const screenNames = ['home', 'vehicles', 'service_history', 'profile'];
   int index = 0;
+  bool signingOut = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(widget.telemetry.screen('home'));
+  }
 
   @override
   void dispose() {
-    session.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: session,
-    builder: (context, _) => Scaffold(
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(refresh());
+  }
+
+  Future<void> refresh() async {
+    try {
+      await context.read<AuthRepository>().reload();
+    } catch (_) {
+      /* A failed background refresh does not discard a persisted session. */
+    }
+  }
+
+  Future<void> logout() async {
+    if (signingOut) return;
+    setState(() => signingOut = true);
+    try {
+      await context.read<AuthRepository>().signOut();
+      await widget.telemetry.event('logout_success');
+    } catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              failure is AuthFailure
+                  ? failure.message
+                  : 'Не вдалося вийти. Повторіть спробу.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => signingOut = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = context.watch<AuthRepository>().account;
+    if (account == null) return const SizedBox.shrink();
+    final hasVehicles = context.select(
+      (JournalState journal) => journal.vehicles.isNotEmpty,
+    );
+    return Scaffold(
       appBar: AppBar(
-        title: Text(
-          index == 0 ? 'Журнал обслуговування авто' : 'Профіль',
-          maxLines: 2,
-          style: const TextStyle(fontSize: 20, height: 1.15),
-        ),
+        title: Text(titles[index], maxLines: 2),
         actions: [
-          if (index == 1)
+          if (index == 3)
             TextButton.icon(
-              onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (_) => false,
-              ),
-              icon: const Icon(Icons.logout, size: 20),
-              label: const Text('Вийти з акаунта'),
+              onPressed: signingOut ? null : logout,
+              icon: const Icon(Icons.logout),
+              label: Text(signingOut ? 'Вихід…' : 'Вийти з акаунта'),
             ),
         ],
       ),
-      body: index == 0
-          ? HomeScreen(session: session)
-          : ProfileScreen(session: session),
+      body: switch (index) {
+        0 => HomeScreen(account: account),
+        1 => const VehicleListScreen(),
+        2 => const ServiceListScreen(),
+        _ => ProfileScreen(telemetry: widget.telemetry),
+      },
+      floatingActionButton: switch (index) {
+        1 => FloatingActionButton(
+          tooltip: 'Додати автомобіль',
+          onPressed: () =>
+              openJournalScreen(context, const VehicleFormScreen()),
+          child: const Icon(Icons.add),
+        ),
+        2 when hasVehicles => FloatingActionButton(
+          tooltip: 'Додати запис',
+          onPressed: () =>
+              openJournalScreen(context, const ServiceFormScreen()),
+          child: const Icon(Icons.add),
+        ),
+        _ => null,
+      },
       bottomNavigationBar: AppNavigationBar(
         index: index,
-        onChanged: (value) => setState(() => index = value),
+        onChanged: (value) {
+          if (value == index || signingOut) return;
+          setState(() => index = value);
+          unawaited(widget.telemetry.screen(screenNames[value]));
+        },
       ),
-    ),
-  );
+    );
+  }
 }

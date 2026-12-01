@@ -1,0 +1,26 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "car-service-log-lab4-maksb",
+          "appId": "1:798000365937:android:14616abea7f71debb3f6d0",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "car-service-log-lab4-maksb",
+          "configurations": {
+            "android": "1:798000365937:android:14616abea7f71debb3f6d0"
+          }
+        }
+      }
+    }
+  }
+}

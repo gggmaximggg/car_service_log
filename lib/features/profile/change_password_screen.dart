@@ -1,68 +1,113 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/auth/auth_repository.dart';
+import '../../core/auth/validators.dart';
+import '../../core/telemetry/telemetry.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/async_form_state.dart';
 import '../../core/widgets/screen_body.dart';
-import '../../core/widgets/ui_feedback.dart';
 
-/// S-14. Passwords are neither stored nor submitted.
 class ChangePasswordScreen extends StatefulWidget {
-  const ChangePasswordScreen({super.key});
+  const ChangePasswordScreen({super.key, required this.telemetry});
+  final Telemetry telemetry;
   @override
   State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
 }
 
-class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
-  final form = GlobalKey<FormState>();
-  final password = TextEditingController();
+class _ChangePasswordScreenState extends State<ChangePasswordScreen>
+    with AsyncFormState<ChangePasswordScreen> {
+  final current = TextEditingController(),
+      password = TextEditingController(),
+      confirmation = TextEditingController();
+  String? notice;
   @override
-  void dispose() {
-    password.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    unawaited(widget.telemetry.screen('change_password'));
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Зміна пароля')),
-    body: Form(
-      key: form,
-      child: ScreenBody(
+  void dispose() {
+    current.dispose();
+    password.dispose();
+    confirmation.dispose();
+    super.dispose();
+  }
+
+  Future<void> change() async {
+    final ok = await submit(
+      () => context.read<AuthRepository>().changePassword(
+        currentPassword: current.text,
+        newPassword: password.text,
+      ),
+      telemetry: widget.telemetry,
+      event: 'password_changed',
+    );
+    if (ok && mounted) {
+      // Clear before resetting validators, so fields do not retain secret text.
+      current.clear();
+      password.clear();
+      confirmation.clear();
+      form.currentState?.reset();
+      setState(
+        () => notice = 'Пароль змінено. Під час наступного входу використовуйте новий пароль.',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('Зміна пароля')),
+      body: ScreenBody(
         children: [
-          const SizedBox(height: 12),
-          const Text('Введіть поточний пароль і придумайте новий.'),
-          const SizedBox(height: 24),
-          AppTextField(
-            label: 'Поточний пароль',
-            password: true,
-            validator: (v) =>
-                v == null || v.isEmpty ? 'Введіть поточний пароль' : null,
-          ),
-          AppTextField(
-            label: 'Новий пароль',
-            password: true,
-            controller: password,
-            validator: (v) =>
-                (v?.length ?? 0) < 6 ? 'Щонайменше 6 символів' : null,
-          ),
-          AppTextField(
-            label: 'Підтвердження нового пароля',
-            password: true,
-            validator: (v) =>
-                v != password.text ? 'Паролі не збігаються' : null,
-          ),
-          const SizedBox(height: 12),
-          AppButton(
-            label: 'Змінити пароль',
-            onPressed: () {
-              if (!form.currentState!.validate()) return;
-              Navigator.pop(context);
-              showMessage(context, 'Зміну пароля продемонстровано');
-            },
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Скасувати'),
-          ),
+          fields([
+            AppTextField(
+              label: 'Поточний пароль',
+              controller: current,
+              password: true,
+              validator: Validators.requiredPassword,
+            ),
+            AppTextField(
+              label: 'Новий пароль',
+              controller: password,
+              password: true,
+              validator: (v) {
+                final result = Validators.newPassword(v);
+                return result ??
+                    (v == current.text
+                        ? 'Новий пароль має відрізнятися від поточного'
+                        : null);
+              },
+            ),
+            AppTextField(
+              label: 'Підтвердження нового пароля',
+              controller: confirmation,
+              password: true,
+              validator: (v) => v == password.text && v != null && v.isNotEmpty
+                  ? null
+                  : 'Паролі не збігаються',
+            ),
+            AppButton(
+              label: 'Змінити пароль',
+              loading: busy,
+              onPressed: change,
+            ),
+            if (notice != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(notice!),
+              ),
+            TextButton(
+              onPressed: busy ? null : () => Navigator.pop(context),
+              child: const Text('Скасувати'),
+            ),
+          ]),
         ],
       ),
     ),
