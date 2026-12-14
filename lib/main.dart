@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show appFlavor;
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -44,6 +46,7 @@ Future<void> main() async {
     };
     runApp(
       CarServiceApp(
+        environment: appFlavor == 'dev' ? 'dev' : 'prod',
         repository: FirebaseAuthRepository(),
         telemetry: FirebaseTelemetry(),
         activeVehicleStore: ActiveVehicleStore.new,
@@ -73,7 +76,6 @@ Future<void> _recordSafely(Future<void> Function() report) async {
   try {
     await report();
   } catch (_) {
-    // A failed error report must not trigger the global error handler again.
     debugPrint('Crash report could not be delivered.');
   }
 }

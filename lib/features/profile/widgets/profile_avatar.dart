@@ -1,3 +1,5 @@
+import '../../../core/widgets/photo_picker.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -22,16 +24,7 @@ class ProfileAvatar extends StatelessWidget {
           color: AppColors.tint,
           child: photoUrl == null || photoUrl!.isEmpty
               ? fallback
-              : Image.network(
-                  photoUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, error, stack) => const Center(
-                    child: Icon(Icons.broken_image_outlined, size: 32),
-                  ),
-                  loadingBuilder: (_, child, progress) => progress == null
-                      ? child
-                      : const Center(child: CircularProgressIndicator()),
-                ),
+              : PrivatePhoto(photoUrl!, fit: BoxFit.cover),
         ),
       ),
     );

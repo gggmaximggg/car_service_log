@@ -6,8 +6,10 @@ class Vehicle {
     required this.year,
     required this.plate,
     required this.vin,
+    this.photo,
   });
 
+  final String? photo;
   final int id, year;
   final String make, model, plate, vin;
 
@@ -56,6 +58,7 @@ class ServiceRecord {
     required this.otherCost,
     required this.parts,
     this.attachment,
+    this.photos = const [],
   });
 
   final int id, vehicleId, odometer, laborCost, otherCost;
@@ -64,6 +67,7 @@ class ServiceRecord {
   final DateTime date;
   final List<ServicePart> parts;
   final String? attachment;
+  final List<String> photos;
 
   int get partsCost => parts.fold(0, (sum, part) => sum + part.total);
   int get total => laborCost + partsCost + otherCost;

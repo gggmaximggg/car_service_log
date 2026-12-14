@@ -88,6 +88,13 @@ class FirebaseAuthRepository extends AuthRepository {
   Future<void> resetPassword(String email) =>
       _run(() => _auth.sendPasswordResetEmail(email: email.trim()));
   @override
+  Future<void> updatePhoto(String url) => _run(() async {
+    final user = _user;
+    await user.updatePhotoURL(url);
+    await user.reload();
+    notifyListeners();
+  });
+  @override
   Future<void> updateProfile({required String name}) => _run(() async {
     final user = _user;
     await user.updateDisplayName(name.trim());

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show appFlavor;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -88,9 +90,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final hasVehicles = context.select(
       (JournalState journal) => journal.vehicles.isNotEmpty,
     );
+    final journal = context.watch<JournalState>();
+    final unavailable = journal.loading || journal.syncError != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[index], maxLines: 2),
+        title: Text(
+          appFlavor == 'dev' ? 'DEV · ${titles[index]}' : titles[index],
+          maxLines: 2,
+        ),
         actions: [
           if (index == 3)
             TextButton.icon(
@@ -100,34 +107,57 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
         ],
       ),
-      body: switch (index) {
-        0 => HomeScreen(account: account),
-        1 => const VehicleListScreen(),
-        2 => const ServiceListScreen(),
-        _ => ProfileScreen(telemetry: widget.telemetry),
-      },
-      floatingActionButton: switch (index) {
-        1 => FloatingActionButton(
-          tooltip: 'Додати автомобіль',
-          onPressed: () =>
-              openJournalScreen(context, const VehicleFormScreen()),
-          child: const Icon(Icons.add),
-        ),
-        2 when hasVehicles => FloatingActionButton(
-          tooltip: 'Додати запис',
-          onPressed: () =>
-              openJournalScreen(context, const ServiceFormScreen()),
-          child: const Icon(Icons.add),
-        ),
-        _ => null,
-      },
-      bottomNavigationBar: AppNavigationBar(
-        index: index,
-        onChanged: (value) {
-          if (value == index || signingOut) return;
-          setState(() => index = value);
-          unawaited(widget.telemetry.screen(screenNames[value]));
-        },
+      body: unavailable && index != 3
+          ? Center(
+              child: journal.syncError == null
+                  ? const CircularProgressIndicator()
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(journal.syncError!, textAlign: TextAlign.center),
+                        TextButton(
+                          onPressed: journal.connect,
+                          child: const Text('Завантажити повторно'),
+                        ),
+                      ],
+                    ),
+            )
+          : switch (index) {
+              0 => HomeScreen(account: account),
+              1 => const VehicleListScreen(),
+              2 => const ServiceListScreen(),
+              _ => ProfileScreen(telemetry: widget.telemetry),
+            },
+      floatingActionButton: unavailable
+          ? null
+          : switch (index) {
+              1 => FloatingActionButton(
+                tooltip: 'Додати автомобіль',
+                onPressed: () =>
+                    openJournalScreen(context, const VehicleFormScreen()),
+                child: const Icon(Icons.add),
+              ),
+              2 when hasVehicles => FloatingActionButton(
+                tooltip: 'Додати запис',
+                onPressed: () =>
+                    openJournalScreen(context, const ServiceFormScreen()),
+                child: const Icon(Icons.add),
+              ),
+              _ => null,
+            },
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (journal.pending > 0) const LinearProgressIndicator(),
+          AppNavigationBar(
+            index: index,
+            onChanged: (value) {
+              if (value == index || signingOut) return;
+              setState(() => index = value);
+              unawaited(widget.telemetry.screen(screenNames[value]));
+            },
+          ),
+        ],
       ),
     );
   }

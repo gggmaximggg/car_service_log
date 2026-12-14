@@ -1,3 +1,5 @@
+import '../../core/widgets/photo_picker.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -36,10 +38,12 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     super.dispose();
   }
 
+  late String? photo = widget.vehicle?.photo;
   void _save() {
     if (!validateJournalForm(_form.currentState!)) return;
     context.read<JournalState>().saveVehicle(
       id: widget.vehicle?.id,
+      photo: photo,
       make: _make.text.trim(),
       model: _model.text.trim(),
       year: int.parse(_year.text.trim()),
@@ -107,6 +111,9 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                   ? 'Вкажіть коректний пробіг'
                   : null,
             ),
+          if (photo != null)
+            JournalPhoto(photo!, remove: () => setState(() => photo = null)),
+          PhotoPicker('Фото автомобіля', (url) => setState(() => photo = url)),
           AppButton(
             label: widget.vehicle == null ? 'Додати авто' : 'Зберегти зміни',
             onPressed: _save,

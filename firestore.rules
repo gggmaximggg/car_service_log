@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/journals/{env} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid
+          && env in ['dev', 'prod'];
+      }
+      match /vehicles/{car} {
+        allow read, delete: if owner();
+        allow create, update: if owner()
+          && request.resource.data.make is string
+          && request.resource.data.model is string
+          && request.resource.data.plate is string
+          && request.resource.data.vin is string
+          && request.resource.data.year is int
+          && request.resource.data.mileage is list;
+      }
+      match /services/{recordId} {
+        allow read, delete: if owner();
+        allow create, update: if owner()
+          && request.resource.data.vehicleId is int
+          && request.resource.data.title is string
+          && request.resource.data.type in ['maintenance','repair','diagnostics','other']
+          && request.resource.data.date is int
+          && request.resource.data.odometer is int
+          && request.resource.data.laborCost >= 0
+          && request.resource.data.otherCost >= 0
+          && request.resource.data.parts is list
+          && request.resource.data.attachments is list
+          && exists(/databases/$(database)/documents/users/$(uid)/journals/$(env)/vehicles/$(string(request.resource.data.vehicleId)));
+      }
+    }
+  }
+}

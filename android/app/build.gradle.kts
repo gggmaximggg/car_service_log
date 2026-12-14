@@ -33,6 +33,20 @@ android {
         versionName = flutter.versionName
     }
 
+    buildFeatures { resValues = true }
+    flavorDimensions += "environment"
+    productFlavors {
+        create("dev") {
+            dimension = "environment"
+            versionNameSuffix = "-dev"
+            resValue("string", "app_name", "Журнал авто DEV")
+        }
+        create("prod") {
+            dimension = "environment"
+            resValue("string", "app_name", "Журнал авто")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

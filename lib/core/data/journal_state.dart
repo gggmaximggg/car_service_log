@@ -5,12 +5,91 @@ import 'package:flutter/foundation.dart';
 
 import 'active_vehicle_store.dart';
 import 'demo_data.dart';
+import 'cloud_journal.dart';
 import 'journal_models.dart';
 
 class JournalState extends ChangeNotifier {
-  JournalState({ActiveVehicleStore? activeVehicleStore})
+  JournalState({ActiveVehicleStore? activeVehicleStore, this.remote})
     : _store = activeVehicleStore {
+    if (remote != null) {
+      _vehicles.clear();
+      _records.clear();
+      _manualMileage.clear();
+      _activeVehicleId = null;
+      connect();
+    } else if (_store != null) {
+      unawaited(_restoreActiveVehicle());
+    }
+  }
+
+  final JournalRepository? remote;
+  StreamSubscription<List<CarRow>>? _cars;
+  StreamSubscription<List<ServiceRecord>>? _services;
+  bool loadingCars = false, loadingRecords = false;
+  bool get loading => loadingCars || loadingRecords;
+  int pending = 0;
+  String? syncError;
+  int? _preferred;
+  void _failed(Object error) {
+    if (_disposed) return;
+    syncError = 'Помилка синхронізації. Перевірте доступ до Firestore.';
+    notifyListeners();
+  }
+
+  void connect() {
+    final repo = remote!;
+    _cars?.cancel();
+    _services?.cancel();
+    syncError = null;
+    loadingCars = loadingRecords = true;
+    notifyListeners();
+    _cars = repo.cars().listen((rows) {
+      _vehicles.clear();
+      _manualMileage.clear();
+      for (final (v, m) in rows) {
+        _vehicles[v.id] = v;
+        _manualMileage[v.id] = [...m];
+      }
+      if (!_selectionChanged && _vehicles.containsKey(_preferred)) {
+        _activeVehicleId = _preferred;
+      }
+      if (!_vehicles.containsKey(_activeVehicleId)) {
+        _activeVehicleId = _vehicles.keys.firstOrNull;
+      }
+      loadingCars = false;
+      notifyListeners();
+    }, onError: _failed);
+    _services = repo.services().listen((rows) {
+      _records.clear();
+      for (final r in rows) {
+        _records[r.id] = r;
+      }
+      loadingRecords = false;
+      notifyListeners();
+    }, onError: _failed);
     if (_store != null) unawaited(_restoreActiveVehicle());
+  }
+
+  Future<void> _commit(Future<void> Function() write) async {
+    pending++;
+    try {
+      await write();
+    } catch (e) {
+      _failed(e);
+    } finally {
+      pending--;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  void _writeCar(int id) {
+    if (remote != null) {
+      unawaited(
+        _commit(
+          () => remote!.saveCar(_vehicles[id]!, [..._manualMileage[id]!]),
+        ),
+      );
+    }
   }
 
   final ActiveVehicleStore? _store;
@@ -42,9 +121,10 @@ class JournalState extends ChangeNotifier {
   Future<void> _restoreActiveVehicle() async {
     try {
       final id = await _store!.load();
+      _preferred = id;
       if (!_disposed &&
           !_selectionChanged &&
-          _isDemoVehicle(id) &&
+          (remote != null || _isDemoVehicle(id)) &&
           _vehicles.containsKey(id)) {
         _activeVehicleId = id;
         notifyListeners();
@@ -59,7 +139,7 @@ class JournalState extends ChangeNotifier {
     _activeVehicleId = id;
     final store = _store;
     if (store != null) {
-      final storedId = _isDemoVehicle(id) ? id : null;
+      final storedId = remote != null || _isDemoVehicle(id) ? id : null;
       _pendingSave = _pendingSave.then((_) async {
         try {
           await store.save(storedId);
@@ -78,6 +158,7 @@ class JournalState extends ChangeNotifier {
 
   void saveVehicle({
     int? id,
+    String? photo,
     required String make,
     required String model,
     required int year,
@@ -86,7 +167,11 @@ class JournalState extends ChangeNotifier {
     required int initialOdometer,
   }) {
     if (id != null && !_vehicles.containsKey(id)) return;
-    final key = id ?? _nextVehicleId++;
+    final key =
+        id ??
+        (remote == null
+            ? _nextVehicleId++
+            : DateTime.now().microsecondsSinceEpoch);
     _vehicles[key] = Vehicle(
       id: key,
       make: make,
@@ -94,6 +179,7 @@ class JournalState extends ChangeNotifier {
       year: year,
       plate: plate,
       vin: vin,
+      photo: photo,
     );
     if (id == null) {
       _manualMileage[key] = [
@@ -101,11 +187,22 @@ class JournalState extends ChangeNotifier {
       ];
       if (_activeVehicleId == null) _setActiveVehicle(key);
     }
+    _writeCar(key);
     notifyListeners();
   }
 
   void removeVehicle(int id) {
     if (_vehicles.remove(id) == null) return;
+    if (remote != null) {
+      unawaited(
+        _commit(
+          () => remote!.deleteCar(
+            id,
+            recordsFor(vehicleId: id).map((r) => r.id).toList(),
+          ),
+        ),
+      );
+    }
     _manualMileage.remove(id);
     _records.removeWhere((_, record) => record.vehicleId == id);
     if (_activeVehicleId == id) {
@@ -128,6 +225,7 @@ class JournalState extends ChangeNotifier {
     final entries = _manualMileage[vehicleId];
     if (entries == null || odometer <= currentMileage(vehicleId)) return false;
     entries.add(MileageEntry(odometer, DateTime.now(), 'Ручне введення'));
+    _writeCar(vehicleId);
     notifyListeners();
     return true;
   }
@@ -164,10 +262,15 @@ class JournalState extends ChangeNotifier {
     required int laborCost,
     required int otherCost,
     required List<ServicePart> parts,
+    List<String> photos = const [],
   }) {
     if (!_vehicles.containsKey(vehicleId)) return;
     if (id != null && !_records.containsKey(id)) return;
-    final key = id ?? _nextRecordId++;
+    final key =
+        id ??
+        (remote == null
+            ? _nextRecordId++
+            : DateTime.now().microsecondsSinceEpoch);
     _records[key] = ServiceRecord(
       id: key,
       vehicleId: vehicleId,
@@ -181,17 +284,26 @@ class JournalState extends ChangeNotifier {
       otherCost: otherCost,
       parts: List.unmodifiable(parts),
       attachment: _records[key]?.attachment,
+      photos: List.unmodifiable(photos),
     );
+    if (remote != null) {
+      unawaited(_commit(() => remote!.saveService(_records[key]!)));
+    }
     notifyListeners();
   }
 
   void removeRecord(int id) {
-    if (_records.remove(id) != null) notifyListeners();
+    if (_records.remove(id) != null) {
+      if (remote != null) unawaited(_commit(() => remote!.deleteService(id)));
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _cars?.cancel();
+    _services?.cancel();
     super.dispose();
   }
 }

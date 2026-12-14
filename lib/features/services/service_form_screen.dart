@@ -1,3 +1,5 @@
+import '../../core/widgets/photo_picker.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -87,10 +89,12 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
     if (mounted && date != null) setState(() => _date = date);
   }
 
+  late final photos = [...?widget.record?.photos];
   void _save() {
     if (!validateJournalForm(_form.currentState!)) return;
     context.read<JournalState>().saveRecord(
       id: widget.record?.id,
+      photos: photos,
       vehicleId: _vehicleId!,
       title: _title.text.trim(),
       type: _type,
@@ -267,6 +271,15 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
             const SizedBox(height: 16),
             AppCard(child: Text('Загальна вартість  ${costLabel(total)}')),
             const SizedBox(height: 16),
+            for (final url in photos)
+              JournalPhoto(
+                url,
+                remove: () => setState(() => photos.remove(url)),
+              ),
+            PhotoPicker(
+              'Додати фото або чек',
+              (url) => setState(() => photos.add(url)),
+            ),
             AppButton(
               label: widget.record == null ? 'Додати запис' : 'Зберегти зміни',
               onPressed: vehicles.isEmpty ? null : _save,

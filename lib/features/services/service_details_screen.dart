@@ -1,3 +1,5 @@
+import '../../core/widgets/photo_picker.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -105,6 +107,7 @@ class ServiceDetailsScreen extends StatelessWidget {
                     trailing: Text(costLabel(part.total)),
                   ),
                 const SectionTitle('Вкладення'),
+                for (final url in record.photos) JournalPhoto(url),
                 if (record.attachment case final String asset)
                   AppCard(
                     padding: EdgeInsets.zero,
@@ -126,7 +129,7 @@ class ServiceDetailsScreen extends StatelessWidget {
                       ),
                     ),
                   )
-                else
+                else if (record.photos.isEmpty)
                   const Text('Вкладень немає'),
                 const SizedBox(height: 64),
               ],

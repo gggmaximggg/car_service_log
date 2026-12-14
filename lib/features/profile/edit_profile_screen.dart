@@ -1,3 +1,5 @@
+import '../../core/widgets/photo_picker.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,6 +30,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
   late final email = TextEditingController(
     text: context.read<AuthRepository>().account?.email ?? '',
   );
+  String? photo;
   bool confirmingPassword = false;
 
   @override
@@ -69,6 +72,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
 
     bool nameSaved = false;
     final ok = await submit(() async {
+      if (photo != null) await repository.updatePhoto(photo!);
       if (nameChanged) {
         await repository.updateProfile(name: requestedName);
         nameSaved = true;
@@ -115,9 +119,11 @@ class _EditProfileScreenState extends State<EditProfileScreen>
             Center(
               child: ProfileAvatar(
                 name: name.text,
-                photoUrl: context.watch<AuthRepository>().account?.photoUrl,
+                photoUrl:
+                    photo ?? context.watch<AuthRepository>().account?.photoUrl,
               ),
             ),
+            PhotoPicker('Змінити фото', (url) => setState(() => photo = url)),
             const SizedBox(height: 20),
             AppTextField(
               label: 'Ім’я',

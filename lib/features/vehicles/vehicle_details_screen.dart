@@ -1,3 +1,5 @@
+import '../../core/widgets/photo_picker.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -68,6 +70,7 @@ class VehicleDetailsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(vehicle.description),
+                      if (vehicle.photo != null) JournalPhoto(vehicle.photo!),
                       if (vehicle.vin.isNotEmpty) Text('VIN  ${vehicle.vin}'),
                     ],
                   ),

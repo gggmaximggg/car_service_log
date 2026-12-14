@@ -29,6 +29,7 @@ abstract class AuthRepository extends ChangeNotifier {
   Future<void> signIn({required String email, required String password});
   Future<void> signOut();
   Future<void> resetPassword(String email);
+  Future<void> updatePhoto(String url) async => throw UnsupportedError("photo");
   Future<void> updateProfile({required String name});
   Future<void> requestEmailChange({
     required String email,
